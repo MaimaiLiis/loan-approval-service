@@ -1,0 +1,13 @@
+package com.pank.loan_approval_service.repository;
+
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.pank.loan_approval_service.entity.LoanRequest;
+
+@Repository
+public interface LoanRequestRepository extends JpaRepository<LoanRequest, UUID> {
+    // save(), findById(), delete() ...
+}
