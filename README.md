@@ -50,5 +50,8 @@ The application includes a simple frontend for testing the full process:
 Explore and test the API endpoints directly via Swagger UI:
 `http://localhost:8080/swagger-ui.html`
 
+## Author
+**Mai-Liis Palginõmm**
+
 ## AI Contribution Disclosure
 Developed with Google Gemini (LLM) support in system architecture, complex business logic (annuity calculations), and frontend structure. Gemini also assisted in error handling, technical documentation, and Docker containerization.
