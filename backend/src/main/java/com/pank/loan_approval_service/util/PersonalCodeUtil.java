@@ -5,14 +5,14 @@ import java.time.LocalDate;
 public class PersonalCodeUtil {
     public static void validate(String code) {
         if (code == null || !code.matches("\\d{11}")) {
-            throw new IllegalArgumentException("Isikukood peab koosnema 11 numbrist.");
+            throw new IllegalArgumentException("Error: Isikukood peab koosnema 11 numbrist.");
         }
 
         try {
-            // LocalDate.of viskab ise vea, kui kuu on > 12 või päev vigane (nt 31. veebruar)
+            // LocalDate.of error (ex 31.Feb)
             getBirthDateFromPersonalCode(code);
         } catch (Exception e) {
-            throw new IllegalArgumentException("Error: date in personal code is invalid/vigane kuupäev.");
+            throw new IllegalArgumentException("Error: isikukood on vigane.");
         }
     }
 
@@ -31,7 +31,7 @@ public class PersonalCodeUtil {
         else if (genderDigit == 3 || genderDigit == 4) yearPrefix = 1900;
         else if (genderDigit == 5 || genderDigit == 6) yearPrefix = 2000;
         else if (genderDigit == 7 || genderDigit == 8) yearPrefix = 2100;
-        else throw new IllegalArgumentException("Error: personal code is invalid/vigane isikukoodi esimene number");
+        else throw new IllegalArgumentException("Error: personal code is invalid/vigane isikukood");
 
         return LocalDate.of(yearPrefix + yearTwoDigits, month, day);
     }

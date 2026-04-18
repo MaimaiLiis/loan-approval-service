@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="et">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Laenuhaldus - Admin</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="admin-controls">
+        <div class="stats">
+            Taotlusi vaates: <span id="totalCount">0</span>
+        </div>
+        <div class="filters">
+            <button class="btn" onclick="setFilter('ALL')">Kõik</button>
+            <button class="btn" onclick="setFilter('IN_REVIEW')">Ootel</button>
+            <button class="btn" onclick="setFilter('APPROVED')">Kinnitatud</button>
+            <button class="btn" onclick="setFilter('REJECTED')">Tagasilükatud</button>
+        </div>
+    </div>
+
+    <h2 id="viewTitle">Kõik laenutaotlused</h2>
+    <table id="loanTable">
+        <thead>
+            <tr>
+                <th>Nimi</th>
+                <th>Summa</th>
+                <th>Staatus</th>
+                <th>Tegevused</th>
+            </tr>
+        </thead>
+        <tbody id="loanBody"></tbody>
+    </table>
+
+    <div id="detailsModal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3 id="modalTitle">Taotluse detailid</h3>
+
+            <div class="grid" id="applicantInfo">
+            </div>
+
+            <h4>Maksegraafik</h4>
+            <table id="scheduleTable">
+                <thead>
+                    <tr>
+                        <th>Nr</th>
+                        <th>Kuupäev</th>
+                        <th>Makse</th>
+                        <th>Põhiosa</th>
+                        <th>Intress</th>
+                        <th>Jääk</th>
+                    </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let allLoans = [];
+        let currentFilter = 'ALL';
+
+        async function fetchLoans() {
+            try {
+                const response = await fetch('http://localhost:8080/api/loans?t=' + Date.now());
+                allLoans = await response.json();
+                console.log('Fetched loans:', allLoans);
+                renderTable();
+            } catch (error) {
+                console.error('Error fetching loans:', error);
+            }
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            const titles = {
+                'ALL': 'Kõik laenutaotlused',
+                'IN_REVIEW': 'Ootel laenutaotlused',
+                'APPROVED': 'Kinnitatud laenutaotlused',
+                'REJECTED': 'Tagasilükatud laenutaotlused'
+            };
+            document.getElementById('viewTitle').innerText = titles[filter];
+
+            // btn active state
+            const buttons = document.querySelectorAll('.filters .btn');
+            buttons.forEach(btn => {
+                // Add 'active' class
+                if (btn.getAttribute('onclick').includes(`'${filter}'`)) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('loanBody');
+            tbody.innerHTML = '';
+
+            const filteredLoans = allLoans.filter(loan => {
+                if (currentFilter === 'ALL') return true;
+                return loan.status === currentFilter;
+            });
+
+            document.getElementById('totalCount').innerText = filteredLoans.length;
+
+            filteredLoans.forEach(loan => {
+                // status --> only in_review: show buttons
+                const isActionable = loan.status === 'IN_REVIEW';
+
+                tbody.innerHTML += `<tr>
+                    <td>${loan.firstName} ${loan.lastName}</td>
+                    <td>${loan.loanAmount} €</td>
+                    <td><span class="status-badge ${loan.status.toLowerCase()}">${loan.status}</span></td>
+                    <td>
+                        <button class="btn btn-view" onclick="showDetails('${loan.id}')">Vaata detaile</button>
+                        ${isActionable ? `
+                            <button class="btn btn-approve" onclick="decide('${loan.id}', 'approve')">Kinnita</button>
+                            <button class="btn btn-reject" onclick="decide('${loan.id}', 'reject')">Lükka tagasi</button>
+                        ` : ''}
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function showDetails(id) {
+            const loan = allLoans.find(l => l.id === id);
+            if (!loan) return;
+
+            // personal details and loan info
+            document.getElementById('applicantInfo').innerHTML = `
+                <div>
+                    <p><strong>Eesnimi:</strong> ${loan.firstName}</p>
+                    <p><strong>Perekonnanimi:</strong> ${loan.lastName}</p>
+                    <p><strong>Isikukood:</strong> ${loan.personalCode}</p>
+                </div>
+                <div>
+                    <p><strong>Laenusumma:</strong> ${loan.loanAmount} €</p>
+                    <p><strong>Periood:</strong> ${loan.loanPeriodMonths} kuud</p>
+                    <p><strong>Eurobor</strong> ${loan.euriborRate} %</p>
+                    <p><strong>Marginaal:</strong> ${loan.interestMargin} %</p>
+                    ${loan.status === 'REJECTED' ? `
+                        <p style="color: #d9534f; margin-top: 10px; padding: 5px; border: 1px solid #d9534f; border-radius: 4px;">
+                            <strong>Tagasilükkamise põhjus:</strong> <br>
+                            ${loan.rejectionReason || 'Põhjus märkimata'}
+                        </p>
+                    ` : ''}
+                </div>
+            `;
+
+            // Fill payment schedule
+            const sBody = document.getElementById('scheduleBody');
+            sBody.innerHTML = '';
+
+            if (loan.payments && loan.payments.length > 0) {
+                // Sort payments by date
+                loan.payments.sort((a, b) => new Date(a.paymentDate) - new Date(b.paymentDate))
+                    .forEach((p, index) => {
+                        sBody.innerHTML += `<tr>
+                        <td>${index + 1}</td>
+                        <td>${p.paymentDate}</td>
+                        <td>${p.paymentAmount.toFixed(2)} €</td>
+                        <td>${p.principalAmount.toFixed(2)} €</td>
+                        <td>${p.interestAmount.toFixed(2)} €</td>
+                        <td>${p.remainingBalance.toFixed(2)} €</td>
+                    </tr>`;
+                    });
+            } else {
+                sBody.innerHTML = '<tr><td colspan="6">Graafik puudub või on genereerimisel.</td></tr>';
+            }
+
+            document.getElementById('detailsModal').style.display = "block";
+        }
+
+        function closeModal() {
+            document.getElementById('detailsModal').style.display = "none";
+        }
+
+        async function decide(id, action) {
+            let url = `http://localhost:8080/api/loans/${id}/${action}`;
+            if (action === 'reject') {
+                const reason = prompt("Laenutaotluse tagasilükkamise põhjus:");
+                if (!reason) return;
+                url += `?reason=${encodeURIComponent(reason)}`;
+            }
+            try {
+                const res = await fetch(url, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                if (res.ok) {
+                    await fetchLoans();
+                    closeModal();
+                } else {
+                    alert("Error while saving: " + res.statusText);
+                }
+            } catch (error) {
+                console.error("Error: network error", error);
+            }
+        }
+
+        fetchLoans();
+    </script>
+</body>
+
+</html>

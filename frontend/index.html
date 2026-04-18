@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="et">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Laenutaotlus</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <h2>Laenutaotluse esitamine</h2>
+
+    <form id="loanForm">
+        <div class="grid">
+            <div class="form-group">
+                <label>Eesnimi:</label>
+                <input type="text" id="firstName" maxlength="32" required placeholder="Eesnimi">
+            </div>
+            <div class="form-group">
+                <label>Perenimi:</label>
+                <input type="text" id="lastName" maxlength="32" required placeholder="Perenimi">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Isikukood:</label>
+            <input type="text" id="personalCode" pattern="[0-9]{11}" required placeholder="12301010001">
+        </div>
+
+        <div class="form-group">
+            <label>Laenusumma (€):</label>
+            <input type="number" id="amount" min="5000" required value="5000">
+        </div>
+
+        <div class="form-group">
+            <label>Periood (kuudes):</label>
+            <input type="number" id="period" min="6" max="360" required value="12">
+        </div>
+
+        <div class="grid">
+            <div class="form-group">
+                <label>Intressimarginaal (%):</label>
+                <input type="number" id="margin" step="0.001" min="0" required value="2.2">
+            </div>
+            <div class="form-group">
+                <label>6 kuu Euribor (%):</label>
+                <input type="number" id="euribor" step="0.001" readonly required>
+            </div>
+        </div>
+
+        <button type="submit">Esita laenutaotlus</button>
+    </form>
+
+    <div id="result"></div>
+
+    <script>
+        const form = document.getElementById('loanForm');
+        const resultDiv = document.getElementById('result');
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const euriborInput = document.getElementById('euribor');
+
+        // 1. Load Euribor value from backend on page load
+        async function loadLoanParameters() {
+            try {
+                const response = await fetch('http://localhost:8080/api/config/parameters');
+                if (response.ok) {
+                    const params = await response.json();
+                    euriborInput.value = params.euribor;
+                }
+            } catch (error) {
+                euriborInput.value = "3.5"; // Fallback
+            }
+        }
+
+        loadLoanParameters();
+
+        // Validation in real time
+        function validateForm() {
+            const errors = [];
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const period = parseInt(document.getElementById('period').value);
+            const personalCode = document.getElementById('personalCode').value;
+
+            // 1. Name check
+            const nameRegex = /^[a-zA-ZõäöüÕÄÖÜŠŽšž \-]+$/;
+            if (firstName && !nameRegex.test(firstName)) errors.push("Eesnimi tohib sisaldada ainult tähti ja sidekriipsu.");
+            if (lastName && !nameRegex.test(lastName)) errors.push("Perenimi tohib sisaldada ainult tähti ja sidekriipsu.");
+
+            // 2. Personal code check
+            if (personalCode && personalCode.length !== 11) errors.push("Isikukood peab olema 11 numbrit pikk.");
+
+            // 3. Sum and Period check
+            if (amount < 5000) errors.push("Minimaalne summa on 5000 €.");
+            if (period < 6 || period > 360) errors.push("Periood peab olema 6-360 kuud.");
+
+            // Error display
+            if (errors.length > 0) {
+                resultDiv.style.display = 'block';
+                resultDiv.style.color = 'red';
+                // Error list display
+                resultDiv.innerHTML = '<ul style="text-align:left; display:inline-block;">' +
+                    errors.map(e => `<li>${e}</li>`).join('') + '</ul>';
+                submitBtn.disabled = true;
+            } else {
+                resultDiv.innerHTML = '';
+                resultDiv.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        }
+
+        // Listen to form changes for validation
+        form.addEventListener('input', validateForm);
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                firstName: document.getElementById('firstName').value,
+                lastName: document.getElementById('lastName').value,
+                personalCode: document.getElementById('personalCode').value,
+                loanAmount: parseFloat(document.getElementById('amount').value),
+                loanPeriodMonths: parseInt(document.getElementById('period').value),
+                interestMargin: parseFloat(document.getElementById('margin').value),
+                euriborRate: parseFloat(document.getElementById('euribor').value)
+            };
+
+            resultDiv.style.display = 'block';
+            resultDiv.style.color = 'black';
+            resultDiv.innerText = 'Saadan päringut...';
+
+            try {
+                const response = await fetch('http://localhost:8080/api/loans/apply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (!response.ok) { //1st error check from server
+                    const errorData = await response.json(); //Error from backend map
+                    resultDiv.style.color = 'red';
+                    resultDiv.innerText = errorData.message || 'Tundmatu viga serveris.'; // Server error msg
+                    return;
+                }
+
+                const result = await response.json();
+                resultDiv.style.color = 'green';
+                resultDiv.innerText = "Taotlus edukalt esitatud! ID: " + result.id;
+                form.reset(); // clear
+                loadLoanParameters(); // reload parameters
+
+            } catch (error) {
+                resultDiv.style.color = 'red';
+                resultDiv.innerText = 'Ühenduse viga: Server ei vasta.';
+            }
+        });
+    </script>
+</body>
+
+</html>

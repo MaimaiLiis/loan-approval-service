@@ -7,6 +7,5 @@ CREATE TABLE system_configuration (
 );
 
 INSERT INTO system_configuration (config_key, config_value) VALUES ('EURIBOR_6M', '3.9');
-INSERT INTO system_configuration (config_key, config_value) VALUES ('LOAN_INTEREST_MARGIN', '2.5');
-INSERT INTO system_configuration (config_key, config_value) VALUES ('MAX_AGE_LIMIT', '75');
-INSERT INTO system_configuration (config_key, config_value) VALUES ('MAX_LOAN_AMOUNT', '9999999999999999');
+INSERT INTO system_configuration (config_key, config_value) VALUES ('MAX_AGE_LIMIT', '70');
+INSERT INTO system_configuration (config_key, config_value) VALUES ('MAX_LOAN_AMOUNT', '999999999');
